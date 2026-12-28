@@ -1,0 +1,67 @@
+name: Build Theory Engine
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v2
+        with:
+          haxe-version: 4.3.4
+
+      - name: Install Linux Dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libglu1-mesa-dev g++ libasound2-dev libx11-dev libxext-dev libxi-dev libxrandr-dev libxinerama-dev libvlc-dev libvlccore-dev vlc
+
+      - name: Setup Haxelib
+        run: |
+          mkdir ~/haxelib && haxelib setup ~/haxelib
+          haxelib install lime 8.1.2 --quiet
+          haxelib install openfl 9.3.3 --quiet
+          haxelib install flixel 5.6.1 --quiet
+          haxelib install flixel-addons 3.2.2 --quiet
+          haxelib install flixel-ui 2.6.1 --quiet
+          haxelib install flixel-tools 1.5.1 --quiet
+          haxelib install hscript 2.5.0 --quiet
+          haxelib install hxCodec 3.0.2 --quiet
+          haxelib git linc_luajit https://github.com --quiet
+          haxelib git hxdiscord_rpc https://github.com --quiet
+          haxelib git flxanimate https://github.com dev --quiet
+          haxelib git SScript https://github.com --quiet || true
+          haxelib run lime setup -y
+
+      - name: Build Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: haxelib run lime build linux -final
+
+      - name: Build macOS
+        if: matrix.os == 'macos-latest'
+        run: haxelib run lime build mac -final
+
+      - name: Upload Linux Build
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheoryEngine-Linux
+          path: export/release/linux/bin/
+
+      - name: Upload macOS Build
+        if: matrix.os == 'macos-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheoryEngine-macOS
+          path: export/release/mac/bin/
